@@ -6,8 +6,8 @@ from api.models import (
     Organization,
     User,
     OrganizationUser,
-    OrganizationUserRole,
 )
+from api.models.enums import OrganizationUserRole
 from api.api.schemas import (
     OrganizationUserSchema,
     OrganizationUserDetailSchema,
