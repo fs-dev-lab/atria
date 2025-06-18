@@ -67,9 +67,9 @@ END
 
 echo "[$(date)] Starting Gunicorn server..."
 exec python -u -m gunicorn "api.wsgi:app" \
+    --worker-class eventlet \
     --bind 0.0.0.0:5000 \
-    --workers ${GUNICORN_WORKERS:-4} \
-    --threads 2 \
+    --workers 1 \
     --log-level ${LOG_LEVEL:-warning} \
     --access-logfile - \
     --error-logfile - \
