@@ -109,7 +109,7 @@ const SpeakerRow = ({
   return (
     <Table.Tr>
       <Table.Td>
-        <Group gap="sm">
+        <Group gap="sm" wrap="nowrap">
           <Avatar
             src={speaker.image_url}
             alt={speaker.full_name}
@@ -119,11 +119,11 @@ const SpeakerRow = ({
           >
             {speaker.first_name?.[0]}{speaker.last_name?.[0]}
           </Avatar>
-          <div>
-            <Text size="sm" fw={500}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <Text size="sm" fw={500} truncate>
               {speaker.full_name}
             </Text>
-            <Text size="xs" c="dimmed">
+            <Text size="xs" c="dimmed" truncate>
               {speaker.email}
             </Text>
           </div>
