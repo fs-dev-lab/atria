@@ -4,10 +4,10 @@ import {
   Textarea,
   Select,
   Group,
-  Button,
   Text,
   ActionIcon,
   Menu,
+  Badge,
 } from '@mantine/core';
 import { TimeSelect } from '@/shared/components/forms/TimeSelect';
 import { 
@@ -219,14 +219,14 @@ export const SessionCard = ({ session, eventId, hasConflict }) => {
         {/* Actions Menu */}
         <Menu position="bottom-end" withinPortal>
           <Menu.Target>
-            <ActionIcon variant="subtle" color="gray">
+            <ActionIcon variant="subtle" color="gray" className={styles.actionButton}>
               <IconDots size={16} />
             </ActionIcon>
           </Menu.Target>
           <Menu.Dropdown>
             <Menu.Item 
               color="red" 
-              icon={<IconTrash size={14} />}
+              leftSection={<IconTrash size={14} />}
               onClick={handleDelete}
             >
               Delete
@@ -257,14 +257,13 @@ export const SessionCard = ({ session, eventId, hasConflict }) => {
         
         {/* Pills - pushed to the right */}
         <Group ml="auto" gap="sm">
-          <div className={styles.durationPill}>
+          <Badge className={styles.durationPill} size="sm">
             {calculateDuration(startTime, endTime)}
-          </div>
+          </Badge>
           {hasConflict && (
-            <div className={styles.conflictPill}>
-              <IconAlertCircle size={12} />
+            <Badge className={styles.conflictPill} size="sm" leftSection={<IconAlertCircle size={12} />}>
               Overlaps
-            </div>
+            </Badge>
           )}
         </Group>
       </div>
