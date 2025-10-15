@@ -1,20 +1,21 @@
-name: Build and Deploy Atria
+name: Build and Deploy Atria (Production)
 
 on:
   workflow_run:
     workflows: ["Test Suite"]
     types: [completed]
     branches: [main]
-  workflow_dispatch:  # Keep manual trigger option
+  workflow_dispatch:  # Keep manual trigger option (use with caution)
 
 env:
   BACKEND_IMAGE: sbtl/atria-backend
   FRONTEND_IMAGE: sbtl/atria-frontend
 
 jobs:
-  build-and-push:
+  build-and-push-prod:
     runs-on: ubuntu-latest
     # Only run if tests passed (or manual trigger)
+    # PRODUCTION DEPLOYMENT - only runs on main branch
     if: |
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
@@ -24,13 +25,15 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
+      with:
+        ref: main  # Ensure we checkout the main branch
 
     - name: Generate unique image tag
       id: generate-tag
       run: |
-        TAG="${GITHUB_SHA::8}-$(date +%s)"
+        TAG="prod-${GITHUB_SHA::8}-$(date +%s)"
         echo "tag=${TAG}" >> $GITHUB_OUTPUT
-        echo "Generated tag: ${TAG}"
+        echo "Generated production tag: ${TAG}"
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3
@@ -41,7 +44,7 @@ jobs:
         username: ${{ secrets.DOCKERHUB_USERNAME }}
         password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-    - name: Build and push backend image
+    - name: Build and push backend image (production)
       uses: docker/build-push-action@v5
       with:
         context: .
@@ -49,11 +52,12 @@ jobs:
         push: true
         tags: |
           ${{ env.BACKEND_IMAGE }}:${{ steps.generate-tag.outputs.tag }}
+          ${{ env.BACKEND_IMAGE }}:prod-latest
           ${{ env.BACKEND_IMAGE }}:latest
         cache-from: type=gha
         cache-to: type=gha,mode=max
 
-    - name: Build and push frontend image
+    - name: Build and push frontend image (production)
       uses: docker/build-push-action@v5
       with:
         context: .
@@ -61,18 +65,20 @@ jobs:
         push: true
         tags: |
           ${{ env.FRONTEND_IMAGE }}:${{ steps.generate-tag.outputs.tag }}
+          ${{ env.FRONTEND_IMAGE }}:prod-latest
           ${{ env.FRONTEND_IMAGE }}:latest
         build-args: |
           VITE_AVATAR_API_URL=https://avatars.atria.gg
         cache-from: type=gha
         cache-to: type=gha,mode=max
 
-  deploy:
-    needs: build-and-push
+  deploy-prod:
+    needs: build-and-push-prod
     runs-on: ubuntu-latest
+    # PRODUCTION DEPLOYMENT - only runs on main branch
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     steps:
-    - name: Deploy to k3s server
+    - name: Deploy to k3s production environment
       uses: appleboy/ssh-action@v1.0.0
       with:
         host: ${{ secrets.K3S_HOST }}
@@ -80,18 +86,18 @@ jobs:
         key: ${{ secrets.K3S_SSH_KEY }}
         port: ${{ secrets.K3S_PORT }}
         script: |
-          IMAGE_TAG="${{ needs.build-and-push.outputs.image-tag }}"
+          IMAGE_TAG="${{ needs.build-and-push-prod.outputs.image-tag }}"
 
           # Set KUBECONFIG to use user's config
           export KUBECONFIG=$HOME/.kube/config
 
           # Pull the new images with specific tag
-          echo "Pulling new Docker images with tag: ${IMAGE_TAG}"
+          echo "🚀 PRODUCTION DEPLOYMENT - Pulling Docker images with tag: ${IMAGE_TAG}"
           sudo k3s crictl pull ${{ env.BACKEND_IMAGE }}:${IMAGE_TAG}
           sudo k3s crictl pull ${{ env.FRONTEND_IMAGE }}:${IMAGE_TAG}
 
-          # Update deployments with specific image tag
-          echo "Updating Kubernetes deployments..."
+          # Update deployments in PRODUCTION namespace (atria)
+          echo "Updating Kubernetes deployments in PRODUCTION namespace (atria)..."
           kubectl set image deployment/backend-deployment backend=${{ env.BACKEND_IMAGE }}:${IMAGE_TAG} -n atria
           kubectl set image deployment/frontend-deployment frontend=${{ env.FRONTEND_IMAGE }}:${IMAGE_TAG} -n atria
 
@@ -102,4 +108,4 @@ jobs:
           echo "Waiting for frontend rollout..."
           kubectl rollout status deployment/frontend-deployment -n atria --timeout=300s
 
-          echo "Deployment completed successfully!"
+          echo "✅ Production deployment completed successfully!"
